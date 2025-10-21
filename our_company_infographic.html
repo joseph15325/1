@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Our Company - رؤية جديدة لإدارة الفعاليات</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background-color: #f0f2f5;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        .flowchart-step {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .flowchart-step:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .flowchart-arrow {
+            color: #58508D;
+        }
+        .gemini-card {
+            background: white;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            padding: 1.5rem;
+            transition: all 0.3s ease-in-out;
+        }
+        .loader {
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #BC5090;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-[#003F5C]">
+
+    <header class="bg-white shadow-md sticky top-0 z-50">
+        <nav class="container mx-auto px-6 py-4 flex justify-between items-center">
+            <h1 class="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#BC5090] to-[#FF6361]">Our Company</h1>
+            <div class="space-x-4 space-x-reverse">
+                <a href="#services" class="text-gray-600 hover:text-[#BC5090] transition">خدماتنا</a>
+                <a href="#innovation" class="text-gray-600 hover:text-[#BC5090] transition">الابتكار</a>
+                <a href="#gemini-generator" class="text-gray-600 hover:text-[#BC5090] transition">مولّد الأفكار</a>
+                <a href="#process" class="text-gray-600 hover:text-[#BC5090] transition">منهجيتنا</a>
+                <a href="#contact" class="text-gray-600 hover:text-[#BC5090] transition">تواصل معنا</a>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container mx-auto p-4 md:p-8">
+
+        <section class="text-center py-16">
+            <h2 class="text-5xl font-extrabold mb-4">نصنع تجارب لا تُنسى</h2>
+            <p class="text-xl text-gray-700 max-w-3xl mx-auto">في "Our Company"، ندمج بين الخبرة الراسخة والابتكار الجريء لتقديم فعاليات تتجاوز التوقعات، وتواكب رؤية المملكة 2030 في خلق قطاع فعاليات عالمي المستوى.</p>
+        </section>
+
+        <section id="services" class="py-12">
+            <div class="text-center mb-12">
+                <h3 class="text-4xl font-bold">حجر الأساس: خدماتنا المتكاملة</h3>
+                <p class="text-lg text-gray-600 mt-2">نحن نغطي كافة جوانب الفعالية، من البنية التحتية الصلبة إلى أدق التفاصيل اللوجستية، لضمان تنفيذ سلس وناجح.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                
+                <div class="bg-white rounded-lg shadow-lg p-6 text-center">
+                    <div class="text-5xl mb-4">🏛️</div>
+                    <h4 class="text-2xl font-bold mb-2 text-[#003F5C]">البنية التحتية والتجهيزات</h4>
+                    <p class="text-gray-600">نوفر حلولاً متكاملة لتجهيز مواقع الفعاليات، بما في ذلك الخيام الأوروبية المقاومة للعوامل الجوية، المسارح المبتكرة، والمنصات الزجاجية المضيئة، مع كافة مستلزماتها من تكييف وإضاءة وديكورات.</p>
+                </div>
+
+                <div class="bg-white rounded-lg shadow-lg p-6 text-center">
+                    <div class="text-5xl mb-4">🔊</div>
+                    <h4 class="text-2xl font-bold mb-2 text-[#58508D]">الإنتاج الفني والتقني</h4>
+                    <p class="text-gray-600">نستخدم أحدث التقنيات السمعية والبصرية، من شاشات LED عملاقة وأنظمة صوت عالية الدقة، إلى إضاءة الليزر الديناميكية وتقنيات العرض الإسقاطي (Projection Mapping) لخلق أجواء بصرية مبهرة.</p>
+                </div>
+
+                <div class="bg-white rounded-lg shadow-lg p-6 text-center">
+                    <div class="text-5xl mb-4">📋</div>
+                    <h4 class="text-2xl font-bold mb-2 text-[#BC5090]">الإدارة والتنسيق اللوجستي</h4>
+                    <p class="text-gray-600">فريقنا يتولى كافة العمليات اللوجستية، بدءًا من تصميم وتصنيع البوثات، التسجيل وإدارة الحشود، حجوزات الطيران والفنادق، خدمات الضيافة والتموين، وصولًا إلى الاستقبال والتشريفات لكبار الشخصيات.</p>
+                </div>
+            </div>
+            <div class="mt-12 bg-white rounded-lg shadow-lg p-6">
+                 <h4 class="text-2xl font-bold text-center mb-4">توزيع محفظة خدماتنا الأساسية</h4>
+                 <p class="text-center text-gray-600 mb-6">يوضح هذا الرسم البياني تركيزنا المتوازن على كل قطاع من قطاعات خدماتنا الأساسية لضمان تقديم تجربة متكاملة وشاملة لعملائنا.</p>
+                <div class="chart-container h-96 md:h-[450px]">
+                    <canvas id="coreServicesChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <section id="innovation" class="py-12 bg-gray-100 rounded-xl">
+            <div class="text-center mb-12">
+                <h3 class="text-4xl font-bold">ما يميزنا: باقة الخدمات الإبداعية</h3>
+                <p class="text-lg text-gray-600 mt-2">نقدم ما هو أبعد من التقليدي عبر خدمات مبتكرة تضمن تفاعلًا أعمق وتجربة فريدة للحضور.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                <div class="bg-white rounded-lg shadow-lg p-6">
+                    <h4 class="text-2xl font-bold text-center mb-4">مستوى تأثير خدماتنا المبتكرة</h4>
+                    <p class="text-center text-gray-600 mb-6">نقيس نجاح خدماتنا المبتكرة بناءً على قدرتها على تعزيز تفاعل الجمهور وترك انطباع دائم. الرسم البياني يوضح مستوى التأثير المتوقع لكل فئة من خدماتنا الإبداعية.</p>
+                    <div class="chart-container h-96 md:h-[450px]">
+                        <canvas id="innovativeServicesChart"></canvas>
+                    </div>
+                </div>
+                <div class="space-y-6">
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h5 class="font-bold text-xl text-[#FF6361]">التجارب التفاعلية الغامرة (Immersive Experiences)</h5>
+                        <p class="text-gray-600 mt-2">نصمم تجارب تفاعلية باستخدام الواقع الافتراضي (VR) والواقع المعزز (AR) لنقل الحضور إلى عوالم أخرى، بالإضافة إلى تصميم مساحات مخصصة لالتقاط الصور ومنصات تفاعلية حية (Social Walls).</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h5 class="font-bold text-xl text-[#FFA600]">الفعاليات المستدامة والصديقة للبيئة</h5>
+                        <p class="text-gray-600 mt-2">نلتزم بالاستدامة عبر تنظيم فعاليات خالية من النفايات، واستخدام مواد قابلة لإعادة التدوير، وتقديم دعوات رقمية، مع توفير خيارات طعام من مصادر محلية لتقليل البصمة الكربونية.</p>
+                    </div>
+                     <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h5 class="font-bold text-xl text-[#58508D]">دمج الرفاهية والصحة (Wellness Integration)</h5>
+                        <p class="text-gray-600 mt-2">نوفر مساحات مخصصة للاسترخاء والتأمل، ونقدم جلسات يوجا قصيرة، وورش عمل حول الصحة النفسية، لضمان تجربة متوازنة ومريحة للحضور في الفعاليات الطويلة.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="gemini-generator" class="py-12">
+            <div class="gemini-card">
+                <div class="text-center mb-8">
+                    <h3 class="text-4xl font-bold">✨ أطلق العنان لإبداعك: مولّد الأفكار الذكي</h3>
+                    <p class="text-lg text-gray-600 mt-2">هل تبحث عن الإلهام لفعاليتك القادمة؟ أدخل بعض التفاصيل ودع مساعدنا الذكي يقترح عليك أفكارًا مبتكرة.</p>
+                </div>
+                <div class="max-w-4xl mx-auto">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                        <div>
+                            <label for="eventType" class="block text-sm font-medium text-gray-700 mb-1">نوع الفعالية</label>
+                            <input type="text" id="eventType" class="w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-[#BC5090] focus:border-[#BC5090]" placeholder="مثال: إطلاق منتج، مؤتمر سنوي">
+                        </div>
+                        <div>
+                            <label for="industry" class="block text-sm font-medium text-gray-700 mb-1">القطاع</label>
+                            <input type="text" id="industry" class="w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-[#BC5090] focus:border-[#BC5090]" placeholder="مثال: تقنية، رعاية صحية">
+                        </div>
+                        <div>
+                            <label for="audience" class="block text-sm font-medium text-gray-700 mb-1">الجمهور المستهدف</label>
+                            <input type="text" id="audience" class="w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-[#BC5090] focus:border-[#BC5090]" placeholder="مثال: موظفين، عملاء، مستثمرين">
+                        </div>
+                        <div>
+                            <label for="keywords" class="block text-sm font-medium text-gray-700 mb-1">كلمات مفتاحية</label>
+                            <input type="text" id="keywords" class="w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-[#BC5090] focus:border-[#BC5090]" placeholder="مثال: ابتكار، فخامة، استدامة">
+                        </div>
+                    </div>
+                    <div class="text-center">
+                        <button id="generateIdeasBtn" class="bg-gradient-to-r from-[#BC5090] to-[#FF6361] hover:opacity-90 text-white font-bold py-3 px-10 rounded-full transition-transform transform hover:scale-105 inline-block">
+                            ✨ ولّد أفكارًا
+                        </button>
+                    </div>
+                </div>
+                <div id="geminiResult" class="mt-8 min-h-[100px]">
+                    <div id="loader" class="loader hidden"></div>
+                    <div id="ideasContainer"></div>
+                </div>
+            </div>
+        </section>
+
+        <section id="process" class="py-12">
+            <div class="text-center mb-12">
+                <h3 class="text-4xl font-bold">منهجيتنا: من الفكرة إلى الإبداع</h3>
+                <p class="text-lg text-gray-600 mt-2">نتبع عملية منظمة تضمن تحويل رؤيتك إلى حقيقة ملموسة تتجاوز كل التوقعات.</p>
+            </div>
+            <div class="flex flex-col md:flex-row items-center justify-center space-y-8 md:space-y-0 md:space-x-8 md:space-x-reverse">
+                <div class="flowchart-step bg-white p-6 rounded-lg shadow-lg text-center w-64">
+                    <div class="text-4xl mb-3">💡</div>
+                    <h4 class="font-bold text-lg">1. الاستماع والتخطيط</h4>
+                    <p class="text-sm text-gray-600">جلسات عصف ذهني لفهم أهدافك ووضع استراتيجية متكاملة.</p>
+                </div>
+                <div class="text-4xl flowchart-arrow hidden md:block">&larr;</div>
+                <div class="text-4xl flowchart-arrow block md:hidden">&darr;</div>
+                <div class="flowchart-step bg-white p-6 rounded-lg shadow-lg text-center w-64">
+                    <div class="text-4xl mb-3">🎨</div>
+                    <h4 class="font-bold text-lg">2. التصميم الإبداعي</h4>
+                    <p class="text-sm text-gray-600">تطوير هوية بصرية ومفهوم فريد للفعالية يعكس رسالتك.</p>
+                </div>
+                <div class="text-4xl flowchart-arrow hidden md:block">&larr;</div>
+                 <div class="text-4xl flowchart-arrow block md:hidden">&darr;</div>
+                <div class="flowchart-step bg-white p-6 rounded-lg shadow-lg text-center w-64">
+                    <div class="text-4xl mb-3">⚙️</div>
+                    <h4 class="font-bold text-lg">3. التنفيذ الدقيق</h4>
+                    <p class="text-sm text-gray-600">إدارة كافة التفاصيل الفنية واللوجستية بأعلى معايير الجودة.</p>
+                </div>
+                 <div class="text-4xl flowchart-arrow hidden md:block">&larr;</div>
+                 <div class="text-4xl flowchart-arrow block md:hidden">&darr;</div>
+                <div class="flowchart-step bg-white p-6 rounded-lg shadow-lg text-center w-64">
+                    <div class="text-4xl mb-3">📈</div>
+                    <h4 class="font-bold text-lg">4. التقييم والتطوير</h4>
+                    <p class="text-sm text-gray-600">تحليل النتائج وتقديم تقارير مفصلة لقياس النجاح.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="why-us" class="py-12">
+             <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                <div class="bg-white rounded-lg shadow-lg p-6">
+                    <h4 class="text-2xl font-bold text-center mb-4">مقارنة تنافسية</h4>
+                    <p class="text-center text-gray-600 mb-6">يوضح الرسم البياني نقاط قوتنا الرئيسية مقارنة بالمعايير الصناعية السائدة. نحن نتفوق في الابتكار، الاستدامة، والتجارب التفاعلية، مع الحفاظ على أعلى مستويات الجودة والموثوقية.</p>
+                    <div class="chart-container h-96 md:h-[450px]">
+                        <canvas id="comparisonChart"></canvas>
+                    </div>
+                </div>
+                 <div class="bg-white rounded-lg shadow-lg p-6">
+                    <h4 class="text-2xl font-bold text-center mb-4">قطاعاتنا المستهدفة</h4>
+                    <p class="text-center text-gray-600 mb-6">نمتلك الخبرة والمرونة لخدمة مختلف القطاعات، مع تركيز خاص على الفعاليات الحكومية والشركات الكبرى التي تتطلب مستوى عالٍ من الاحترافية والابتكار.</p>
+                    <div class="chart-container h-96 md:h-[450px]">
+                        <canvas id="marketFocusChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+    
+    <footer id="contact" class="bg-[#003F5C] text-white mt-12">
+        <div class="container mx-auto px-6 py-8 text-center">
+            <h3 class="text-3xl font-bold">هل أنت مستعد لصناعة حدث استثنائي؟</h3>
+            <p class="mt-4 mb-6 max-w-2xl mx-auto">تواصل مع فريقنا اليوم لبدء التخطيط لفعاليتك القادمة وتحويل رؤيتك إلى واقع مبهر.</p>
+            <a href="mailto:contact@ourcompany.sa" class="bg-gradient-to-r from-[#BC5090] to-[#FF6361] hover:opacity-90 text-white font-bold py-3 px-8 rounded-full transition-transform transform hover:scale-105 inline-block">تواصل معنا الآن</a>
+             <div class="mt-8 border-t border-gray-700 pt-6">
+                <p>&copy; 2024 Our Company. جميع الحقوق محفوظة.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        const brilliantBluesPalette = {
+            darkBlue: '#003F5C',
+            purple: '#58508D',
+            pink: '#BC5090',
+            orange: '#FF6361',
+            yellow: '#FFA600',
+            lightGray: '#f0f2f5'
+        };
+
+        const wrapLabel = (label) => {
+            if (label.length > 16) {
+                const words = label.split(' ');
+                let currentLine = '';
+                const lines = [];
+                words.forEach(word => {
+                    if ((currentLine + word).length > 16) {
+                        lines.push(currentLine.trim());
+                        currentLine = '';
+                    }
+                    currentLine += word + ' ';
+                });
+                lines.push(currentLine.trim());
+                return lines;
+            }
+            return label;
+        };
+        
+        const tooltipTitleCallback = (tooltipItems) => {
+            const item = tooltipItems[0];
+            let label = item.chart.data.labels[item.dataIndex];
+            if (Array.isArray(label)) {
+                return label.join(' ');
+            }
+            return label;
+        };
+
+        const chartDefaultOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    labels: {
+                        color: brilliantBluesPalette.darkBlue,
+                        font: {
+                            family: 'Tajawal',
+                            size: 14
+                        }
+                    }
+                },
+                tooltip: {
+                    callbacks: {
+                        title: tooltipTitleCallback
+                    },
+                    bodyFont: {
+                        family: 'Tajawal'
+                    },
+                    titleFont: {
+                        family: 'Tajawal'
+                    }
+                }
+            }
+        };
+
+        const coreServicesCtx = document.getElementById('coreServicesChart').getContext('2d');
+        new Chart(coreServicesCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['البنية التحتية والتجهيزات', 'الإنتاج الفني والتقني', 'الإدارة والتنسيق اللوجستي', 'التصميم والإنتاج الإبداعي'],
+                datasets: [{
+                    label: 'توزيع الخدمات الأساسية',
+                    data: [35, 30, 25, 10],
+                    backgroundColor: [
+                        brilliantBluesPalette.darkBlue,
+                        brilliantBluesPalette.purple,
+                        brilliantBluesPalette.pink,
+                        brilliantBluesPalette.orange,
+                    ],
+                    borderColor: brilliantBluesPalette.lightGray,
+                    borderWidth: 4
+                }]
+            },
+            options: chartDefaultOptions
+        });
+
+        const innovativeServicesCtx = document.getElementById('innovativeServicesChart').getContext('2d');
+        const innovativeLabels = [
+            'التجارب التفاعلية الغامرة (VR/AR)',
+            'الفعاليات المستدامة والصديقة للبيئة',
+            'دمج الرفاهية والصحة (Wellness)',
+            'التحليلات والبيانات المتقدمة',
+            'التخصيص المعتمد على الذكاء الاصطناعي'
+        ].map(wrapLabel);
+        new Chart(innovativeServicesCtx, {
+            type: 'bar',
+            data: {
+                labels: innovativeLabels,
+                datasets: [{
+                    label: 'مستوى التأثير',
+                    data: [90, 75, 70, 85, 80],
+                    backgroundColor: [
+                        brilliantBluesPalette.orange,
+                        brilliantBluesPalette.yellow,
+                        brilliantBluesPalette.pink,
+                        brilliantBluesPalette.purple,
+                        brilliantBluesPalette.darkBlue
+                    ],
+                    borderRadius: 5
+                }]
+            },
+            options: { ...chartDefaultOptions, 
+                indexAxis: 'y',
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: brilliantBluesPalette.darkBlue, font: { family: 'Tajawal' } }
+                    },
+                    y: {
+                        grid: { display: false },
+                        ticks: { color: brilliantBluesPalette.darkBlue, font: { family: 'Tajawal' } }
+                    }
+                }
+             }
+        });
+
+        const comparisonCtx = document.getElementById('comparisonChart').getContext('2d');
+        new Chart(comparisonCtx, {
+            type: 'radar',
+            data: {
+                labels: ['الابتكار', 'الاستدامة', 'التجارب التفاعلية', 'الجودة', 'الموثوقية', 'التغطية الشاملة'],
+                datasets: [
+                    {
+                        label: 'Our Company',
+                        data: [9, 8, 9, 8, 9, 10],
+                        fill: true,
+                        backgroundColor: 'rgba(255, 99, 97, 0.2)',
+                        borderColor: brilliantBluesPalette.orange,
+                        pointBackgroundColor: brilliantBluesPalette.orange,
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: brilliantBluesPalette.orange
+                    },
+                    {
+                        label: 'المعيار الصناعي',
+                        data: [6, 4, 5, 8, 8, 7],
+                        fill: true,
+                        backgroundColor: 'rgba(0, 63, 92, 0.2)',
+                        borderColor: brilliantBluesPalette.darkBlue,
+                        pointBackgroundColor: brilliantBluesPalette.darkBlue,
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: brilliantBluesPalette.darkBlue
+                    }
+                ]
+            },
+            options: { ...chartDefaultOptions,
+                scales: {
+                    r: {
+                        angleLines: { color: 'rgba(0, 63, 92, 0.2)' },
+                        grid: { color: 'rgba(0, 63, 92, 0.2)' },
+                        pointLabels: {
+                            color: brilliantBluesPalette.darkBlue,
+                            font: { family: 'Tajawal', size: 12, weight: 'bold' }
+                        },
+                        ticks: {
+                            backdropColor: 'transparent',
+                            color: brilliantBluesPalette.purple,
+                            font: { family: 'Tajawal' }
+                        }
+                    }
+                }
+            }
+        });
+
+        const marketFocusCtx = document.getElementById('marketFocusChart').getContext('2d');
+        const marketLabels = ['الفعاليات الحكومية', 'المؤتمرات والمعارض الدولية', 'فعاليات الشركات الكبرى', 'الحفلات والمناسبات الخاصة'].map(wrapLabel);
+        new Chart(marketFocusCtx, {
+            type: 'pie',
+            data: {
+                labels: marketLabels,
+                datasets: [{
+                    label: 'تركيز السوق',
+                    data: [40, 30, 25, 5],
+                    backgroundColor: [
+                        brilliantBluesPalette.darkBlue,
+                        brilliantBluesPalette.purple,
+                        brilliantBluesPalette.pink,
+                        brilliantBluesPalette.yellow
+                    ],
+                    borderColor: brilliantBluesPalette.lightGray,
+                    borderWidth: 4
+                }]
+            },
+            options: chartDefaultOptions
+        });
+
+        // Gemini API Integration
+        const generateIdeasBtn = document.getElementById('generateIdeasBtn');
+        const loader = document.getElementById('loader');
+        const ideasContainer = document.getElementById('ideasContainer');
+
+        async function callGeminiApi(prompt) {
+            const apiKey = ""; 
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+            };
+            
+            let response;
+            let retries = 3;
+            let delay = 1000;
+
+            for (let i = 0; i < retries; i++) {
+                try {
+                    response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+    
+                    if (response.ok) {
+                        const result = await response.json();
+                        const candidate = result.candidates?.[0];
+                        if (candidate && candidate.content?.parts?.[0]?.text) {
+                            return candidate.content.parts[0].text;
+                        } else {
+                           throw new Error("Invalid response structure from API.");
+                        }
+                    } else if (response.status === 429 || response.status >= 500) {
+                        // Throttling or server error, wait and retry
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2; // Exponential backoff
+                    } else {
+                        // Other client-side errors, don't retry
+                        const errorResult = await response.json();
+                        throw new Error(errorResult.error?.message || `HTTP error! status: ${response.status}`);
+                    }
+                } catch (error) {
+                    if (i === retries - 1) { // Last retry failed
+                         console.error("Error calling Gemini API after multiple retries:", error);
+                         return "عذرًا، حدث خطأ أثناء محاولة توليد الأفكار. يرجى المحاولة مرة أخرى لاحقًا.";
+                    }
+                }
+            }
+            return "عذرًا، لم نتمكن من الوصول إلى الخدمة بعد عدة محاولات. يرجى التحقق من اتصالك بالإنترنت.";
+        }
+
+        function parseAndDisplayIdeas(text) {
+            ideasContainer.innerHTML = '';
+            const sections = text.split('###').filter(s => s.trim() !== '');
+
+            sections.forEach(section => {
+                const lines = section.trim().split('\n');
+                const title = lines.shift().trim();
+                const listItems = lines.map(item => item.replace(/^\s*[\*\-]\s*/, '').trim()).filter(item => item);
+
+                const sectionDiv = document.createElement('div');
+                sectionDiv.className = 'mb-6';
+
+                const titleEl = document.createElement('h4');
+                titleEl.className = 'text-2xl font-bold mb-3 text-transparent bg-clip-text bg-gradient-to-r from-[#58508D] to-[#BC5090]';
+                titleEl.textContent = title;
+                sectionDiv.appendChild(titleEl);
+
+                const ul = document.createElement('ul');
+                ul.className = 'list-disc list-inside space-y-2 text-gray-700';
+
+                listItems.forEach(itemText => {
+                    const li = document.createElement('li');
+                    li.textContent = itemText;
+                    ul.appendChild(li);
+                });
+
+                sectionDiv.appendChild(ul);
+                ideasContainer.appendChild(sectionDiv);
+            });
+        }
+
+        generateIdeasBtn.addEventListener('click', async () => {
+            const eventType = document.getElementById('eventType').value;
+            const industry = document.getElementById('industry').value;
+            const audience = document.getElementById('audience').value;
+            const keywords = document.getElementById('keywords').value;
+
+            if (!eventType || !industry) {
+                ideasContainer.innerHTML = `<p class="text-red-500 text-center">الرجاء إدخال نوع الفعالية والقطاع على الأقل.</p>`;
+                return;
+            }
+
+            loader.classList.remove('hidden');
+            ideasContainer.innerHTML = '';
+
+            const prompt = `
+            أنت خبير ومبدع في تخطيط الفعاليات في شركة سعودية رائدة اسمها "Our Company".
+            عميل محتمل يبحث عن أفكار لفعاليته القادمة. بناءً على المدخلات التالية، قم بتوليد أفكار إبداعية وعملية. 
+            يجب أن يكون الرد باللغة العربية ومنسقًا باستخدام عناوين واضحة لكل قسم.
+
+            مدخلات العميل:
+            - نوع الفعالية: ${eventType}
+            - القطاع: ${industry}
+            - الجمهور المستهدف: ${audience || 'غير محدد'}
+            - كلمات مفتاحية: ${keywords || 'غير محدد'}
+
+            المطلوب (باللغة العربية وبصيغة Markdown):
+            ### ثيمات مقترحة
+            - قدم 3 ثيمات إبداعية مع وصف مختصر لكل منها.
+            ### أنشطة تفاعلية
+            - اقترح 3 أنشطة تفاعلية فريدة ومناسبة للفعالية.
+            ### لمسة إضافية
+            - اقترح فكرتين مبتكرتين كـ "لمسة إضافية" تجعل الفعالية لا تُنسى (مثل فكرة هدية تذكارية، أو طريقة عرض للطعام).
+            `;
+
+            const result = await callGeminiApi(prompt);
+            loader.classList.add('hidden');
+            parseAndDisplayIdeas(result);
+        });
+
+    </script>
+</body>
+</html>
