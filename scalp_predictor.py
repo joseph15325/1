@@ -165,7 +165,7 @@ PRIMARY_TF = "1m"
 # Model thresholds
 ONLINE_RETRAIN_EVERY = 50         # closed candles between online partial_fit passes
 ENSEMBLE_RETRAIN_SECONDS = 1800   # 30 minutes
-MIN_TRAIN_SAMPLES = 60
+MIN_TRAIN_SAMPLES = 40            # lowered so models train quickly after bootstrap
 
 # Meta-ensemble weights
 META_WEIGHTS = {"online": 0.35, "ensemble": 0.45, "rules": 0.20}
@@ -191,8 +191,8 @@ TECH_WEIGHTS = {
 SETUP_MOVE_PCT = 1.5
 SETUP_RISK_PCT = 1.5
 
-# UI refresh cadence
-UI_REFRESH_SECONDS = 0.5
+# UI refresh cadence — 4 Hz so price flashes feel real-time
+UI_REFRESH_SECONDS = 0.25
 TOP_N_VISIBLE = 15
 
 # Reconnect policy
@@ -1974,6 +1974,9 @@ class SymbolState:
     last_price: float = 0.0
     prev_price: float = 0.0
     last_trade_ts: float = 0.0
+    tick_count: int = 0
+    last_tick_ts: float = 0.0
+    last_tick_src: str = ""
     # models
     online: Optional[OnlineModel] = None
     ensemble: Optional[EnsembleModel] = None
@@ -2041,12 +2044,16 @@ class ScalpEngine:
         self.ws_last_msg_ts: float = 0.0
         self.ws_reconnects: int = 0
         self.ws_latency_ms: float = 0.0
+        self.ws_connections_open: int = 0
         self.stream_counts: Dict[str, int] = defaultdict(int)
         self.signals_count: int = 0
         self.long_signals: int = 0
         self.short_signals: int = 0
         self.strong_signals: int = 0
+        self.bootstrap_done: int = 0
+        self.bootstrap_total: int = len(symbols)
         self.last_errors: Deque[str] = deque(maxlen=10)
+        self._tick_times: Deque[float] = deque(maxlen=1000)
         self._lock = threading.RLock()
 
     # -- Data ingestion --------------------------------------------------------
@@ -2058,14 +2065,15 @@ class ScalpEngine:
                 return
             series = st.get_candles(tf)
             was_new_closed = series.upsert(c)
-            if tf == PRIMARY_TF:
-                st.tick_price(c.close)
-                if was_new_closed:
-                    st.closed_candles_seen += 1
-                    # Retrain online every 50 closed candles
-                    if (st.closed_candles_seen - st.last_online_retrain) >= ONLINE_RETRAIN_EVERY:
+            if tf == PRIMARY_TF and was_new_closed:
+                st.closed_candles_seen += 1
+                # Retrain online every 50 closed candles
+                if (st.closed_candles_seen - st.last_online_retrain) >= ONLINE_RETRAIN_EVERY:
+                    try:
                         self._retrain_online(symbol)
-                        st.last_online_retrain = st.closed_candles_seen
+                    except Exception as exc:
+                        log_warn(f"online retrain scheduling {symbol} failed:", exc)
+                    st.last_online_retrain = st.closed_candles_seen
 
     def update_book(self, symbol: str, bids: List[Tuple[float, float]], asks: List[Tuple[float, float]]) -> None:
         with self._lock:
@@ -2073,6 +2081,23 @@ class ScalpEngine:
             if st is None:
                 return
             st.book.set(bids, asks)
+
+    def update_book_top(self, symbol: str, best_bid: float, best_ask: float) -> None:
+        """Fast path: update just the top-of-book from bookTicker stream."""
+        with self._lock:
+            st = self.states.get(symbol)
+            if st is None:
+                return
+            # Merge into existing book: keep depth, replace top 1
+            if st.book.bids:
+                st.book.bids[0] = (best_bid, st.book.bids[0][1])
+            else:
+                st.book.bids = [(best_bid, 0.0)]
+            if st.book.asks:
+                st.book.asks[0] = (best_ask, st.book.asks[0][1])
+            else:
+                st.book.asks = [(best_ask, 0.0)]
+            st.book.last_update_ms = int(time.time() * 1000)
 
     def update_trade(self, symbol: str, qty: float, is_buy: bool) -> None:
         with self._lock:
@@ -2083,11 +2108,31 @@ class ScalpEngine:
             st.last_trade_ts = time.time()
 
     def update_mark_price(self, symbol: str, p: float) -> None:
+        self.update_tick_price(symbol, p, src="mark")
+
+    def update_tick_price(self, symbol: str, p: float, src: str = "tick") -> None:
+        """Unified tick path: every price update goes through here.
+
+        Triggered from bookTicker (sub-ms), aggTrade (every trade), kline
+        (every ~250ms), or markPrice. The UI uses `last_price` and reads
+        `flash` to animate up/down arrows.
+        """
+        if p <= 0 or math.isnan(p) or math.isinf(p):
+            return
         with self._lock:
             st = self.states.get(symbol)
             if st is None:
                 return
             st.tick_price(p)
+            st.tick_count += 1
+            st.last_tick_ts = time.time()
+            st.last_tick_src = src
+            self._tick_times.append(time.time())
+
+    def ticks_per_second(self) -> float:
+        now = time.time()
+        recent = [t for t in self._tick_times if now - t < 1.0]
+        return float(len(recent))
 
     # -- Training --------------------------------------------------------------
 
@@ -2349,10 +2394,18 @@ class ScalpEngine:
 
 
 def _stream_names_for(symbol: str) -> List[str]:
+    """Streams we subscribe to per symbol.
+
+    bookTicker  -> every best bid/ask change (sub-millisecond, the source of
+                   the real-time price)
+    aggTrade    -> every aggregated trade (tape + tick price + flow)
+    depth20@100ms -> top-20 book every 100ms (for proper imbalance)
+    kline_1m/3m/5m -> live candles updated every 250ms by Binance
+    """
     sl = symbol.lower()
     return [
+        f"{sl}@bookTicker",
         f"{sl}@aggTrade",
-        f"{sl}@markPrice@1s",
         f"{sl}@depth20@100ms",
         f"{sl}@kline_1m",
         f"{sl}@kline_3m",
@@ -2360,11 +2413,23 @@ def _stream_names_for(symbol: str) -> List[str]:
     ]
 
 
-def _ws_url(symbols: List[str]) -> str:
+def _ws_url_for(symbols: List[str]) -> str:
+    """Build a combined-stream URL for a single WS connection (chunk)."""
     streams: List[str] = []
     for s in symbols:
         streams.extend(_stream_names_for(s))
     return BINANCE_WS_BASE + "/".join(streams)
+
+
+def _chunk_symbols(symbols: List[str], per_chunk: int = 8) -> List[List[str]]:
+    """Split symbols into chunks.
+
+    Binance combined-streams URL has a practical length limit (~8KB) and each
+    connection is limited to 1024 streams. With 6 streams per symbol we keep
+    chunk size small so the URL stays short and subscriptions all register.
+    """
+    per_chunk = max(1, min(per_chunk, 12))
+    return [symbols[i : i + per_chunk] for i in range(0, len(symbols), per_chunk)]
 
 
 async def _rest_json(session: "aiohttp.ClientSession", url: str, params: Dict[str, Any]) -> Any:
@@ -2374,7 +2439,11 @@ async def _rest_json(session: "aiohttp.ClientSession", url: str, params: Dict[st
 
 
 async def bootstrap_symbol(session: "aiohttp.ClientSession", engine: ScalpEngine, symbol: str) -> None:
-    """Fetch HISTORY_BOOTSTRAP candles and an order-book snapshot for one symbol."""
+    """Fetch HISTORY_BOOTSTRAP candles and an order-book snapshot for one symbol.
+
+    Runs fully async and never blocks the WS loop — training is pushed to a
+    thread executor so heavy sklearn fits don't stall the event loop.
+    """
     for tf in TIMEFRAMES:
         try:
             klines = await _rest_json(
@@ -2392,6 +2461,15 @@ async def bootstrap_symbol(session: "aiohttp.ClientSession", engine: ScalpEngine
                     closed=True,
                 )
                 engine.update_candle(symbol, tf, c)
+            # As soon as we have 1m candles, seed last_price so the UI shows
+            # something before the first WS tick arrives.
+            if tf == PRIMARY_TF and klines:
+                try:
+                    seed = float(klines[-1][4])
+                    if seed > 0:
+                        engine.update_tick_price(symbol, seed, src="seed")
+                except Exception:
+                    pass
         except Exception as exc:
             log_warn(f"bootstrap {symbol} {tf} failed:", exc)
     # order book
@@ -2402,26 +2480,37 @@ async def bootstrap_symbol(session: "aiohttp.ClientSession", engine: ScalpEngine
         engine.update_book(symbol, bids, asks)
     except Exception as exc:
         log_warn(f"depth bootstrap {symbol} failed:", exc)
-    # Train models with the historical data we just loaded
+    # Train models with the historical data we just loaded — OFF THE EVENT LOOP
     try:
-        engine.bootstrap_train(symbol)
+        loop = asyncio.get_event_loop()
+        await loop.run_in_executor(None, engine.bootstrap_train, symbol)
     except Exception as exc:
         log_warn(f"bootstrap_train {symbol} failed:", exc)
+    engine.bootstrap_done += 1
 
 
 async def binance_bootstrap_all(engine: ScalpEngine) -> None:
     if not _AIOHTTP_OK:
         log_warn("aiohttp not available; skipping REST bootstrap")
         return
-    async with aiohttp.ClientSession(headers={"User-Agent": "scalp-predictor/1.0"}) as session:
-        # run sequentially with small concurrency to avoid rate limits
-        sem = asyncio.Semaphore(5)
+    timeout = aiohttp.ClientTimeout(total=20, connect=10)
+    conn = aiohttp.TCPConnector(limit=10, ttl_dns_cache=300)
+    async with aiohttp.ClientSession(
+        headers={"User-Agent": "scalp-predictor/1.0"},
+        timeout=timeout, connector=conn,
+    ) as session:
+        sem = asyncio.Semaphore(6)
 
         async def _one(sym: str) -> None:
             async with sem:
-                await bootstrap_symbol(session, engine, sym)
+                try:
+                    await bootstrap_symbol(session, engine, sym)
+                except Exception as exc:
+                    log_warn(f"bootstrap outer {sym} failed:", exc)
+                    engine.bootstrap_done += 1
 
         await asyncio.gather(*[_one(s) for s in engine.symbols])
+    log_info(f"bootstrap complete: {engine.bootstrap_done}/{engine.bootstrap_total}")
 
 
 def _parse_kline_event(msg: Dict[str, Any]) -> Tuple[str, str, Candle]:
@@ -2465,69 +2554,143 @@ def _parse_mark_price(msg: Dict[str, Any]) -> Tuple[str, float]:
     return symbol, price
 
 
-async def binance_ws_loop(engine: ScalpEngine, stop_evt: asyncio.Event) -> None:
-    if not _WEBSOCKETS_OK:
-        log_err("websockets library is not available; cannot stream live data")
-        engine.ws_status = "DISABLED"
-        return
-    url = _ws_url(engine.symbols)
+def _parse_book_ticker(msg: Dict[str, Any]) -> Tuple[str, float, float, float]:
+    """bookTicker: every best bid/ask change. This is our TICK SOURCE.
+
+    Returns (symbol, best_bid, best_ask, mid).
+    """
+    data = msg.get("data", {})
+    symbol = data.get("s", "")
+    try:
+        b = float(data.get("b", 0) or 0)
+        a = float(data.get("a", 0) or 0)
+    except Exception:
+        b, a = 0.0, 0.0
+    mid = (a + b) / 2.0 if (a > 0 and b > 0) else max(a, b)
+    return symbol, b, a, mid
+
+
+async def _binance_ws_connection(
+    engine: ScalpEngine,
+    chunk: List[str],
+    chunk_id: int,
+    stop_evt: asyncio.Event,
+) -> None:
+    """One WebSocket connection handling a chunk of symbols.
+
+    Each connection subscribes to ~8 symbols × 6 streams = ~48 streams, which
+    keeps the URL small and every subscription registers reliably.
+    """
+    url = _ws_url_for(chunk)
     backoff_i = 0
     while not stop_evt.is_set():
         try:
-            engine.ws_status = "CONNECTING"
-            log_info(f"connecting WS ({len(engine.symbols)} symbols)")
+            log_info(f"WS[{chunk_id}] connecting  syms={len(chunk)}  streams={len(chunk)*6}")
             async with websockets.connect(
-                url, ping_interval=WS_PING_INTERVAL,
-                ping_timeout=WS_PING_INTERVAL, max_size=2 ** 22,
+                url,
+                ping_interval=WS_PING_INTERVAL,
+                ping_timeout=WS_PING_INTERVAL,
+                max_size=2 ** 22,
+                open_timeout=15,
+                close_timeout=5,
             ) as ws:
-                engine.ws_status = "OPEN"
+                # mark connection "open" only if we see real messages
                 backoff_i = 0
-                engine.ws_last_msg_ts = time.time()
+                got_first = False
                 while not stop_evt.is_set():
                     try:
                         raw = await asyncio.wait_for(ws.recv(), timeout=WS_RECV_TIMEOUT)
                     except asyncio.TimeoutError:
-                        log_warn("WS recv timeout; sending ping")
+                        log_warn(f"WS[{chunk_id}] recv timeout; pinging")
                         try:
                             pong = await ws.ping()
                             await asyncio.wait_for(pong, timeout=10)
+                            continue
                         except Exception:
                             raise
-                        continue
-                    engine.ws_last_msg_ts = time.time()
+                    if not got_first:
+                        got_first = True
+                        engine.ws_connections_open += 1
+                        if engine.ws_connections_open >= 1:
+                            engine.ws_status = "OPEN"
+                        log_info(f"WS[{chunk_id}] first message received")
+                    now = time.time()
+                    engine.ws_last_msg_ts = now
                     try:
                         msg = json.loads(raw)
                     except Exception:
                         continue
                     stream = msg.get("stream", "")
-                    engine.stream_counts[stream.split("@")[-1]] += 1
-                    # dispatch
+                    tag = stream.split("@", 1)[-1] if "@" in stream else stream
+                    engine.stream_counts[tag] = engine.stream_counts.get(tag, 0) + 1
                     try:
                         if "kline" in stream:
                             sym, tf, c = _parse_kline_event(msg)
                             engine.update_candle(sym, tf, c)
+                            # price also updates from kline.close (tick)
+                            if c.close > 0:
+                                engine.update_tick_price(sym, c.close, src="kline")
+                        elif "bookTicker" in stream:
+                            sym, b, a, mid = _parse_book_ticker(msg)
+                            if mid > 0:
+                                engine.update_book_top(sym, b, a)
+                                # bookTicker is the fastest tick source
+                                engine.update_tick_price(sym, mid, src="book")
                         elif "aggTrade" in stream:
-                            sym, qty, is_buy = _parse_agg_trade(msg)
-                            engine.update_trade(sym, qty, is_buy)
+                            data = msg.get("data", {})
+                            sym = data.get("s", "")
+                            qty = float(data.get("q", 0) or 0)
+                            price = float(data.get("p", 0) or 0)
+                            is_buy = not bool(data.get("m", True))
+                            if qty > 0:
+                                engine.update_trade(sym, qty, is_buy)
+                            if price > 0:
+                                engine.update_tick_price(sym, price, src="trade")
                         elif "depth" in stream:
                             sym, bids, asks = _parse_depth20(msg)
                             engine.update_book(sym, bids, asks)
-                        elif "markPrice" in stream:
-                            sym, price = _parse_mark_price(msg)
-                            if price > 0:
-                                engine.update_mark_price(sym, price)
                     except Exception as exc:
-                        engine.last_errors.append(f"ws dispatch: {exc}")
-                        log_warn("ws dispatch error:", exc)
+                        engine.last_errors.append(f"ws[{chunk_id}] dispatch: {exc}")
+                        log_warn(f"WS[{chunk_id}] dispatch error:", exc)
+                # after `while` exits we close normally
+                engine.ws_connections_open = max(0, engine.ws_connections_open - 1)
         except Exception as exc:
             engine.ws_reconnects += 1
-            engine.ws_status = "RECONNECTING"
-            engine.last_errors.append(f"ws: {exc}")
-            log_warn("WS error:", exc)
+            engine.ws_connections_open = max(0, engine.ws_connections_open - 1)
+            if engine.ws_connections_open == 0:
+                engine.ws_status = "RECONNECTING"
+            engine.last_errors.append(f"ws[{chunk_id}]: {exc}")
+            log_warn(f"WS[{chunk_id}] error:", exc)
             delay = RECONNECT_BACKOFF[min(backoff_i, len(RECONNECT_BACKOFF) - 1)]
             backoff_i += 1
-            await asyncio.sleep(delay)
-    engine.ws_status = "STOPPED"
+            try:
+                await asyncio.wait_for(stop_evt.wait(), timeout=delay)
+            except asyncio.TimeoutError:
+                pass
+
+
+async def binance_ws_loop(engine: ScalpEngine, stop_evt: asyncio.Event) -> None:
+    """Spawn one WS connection per chunk of symbols and run them in parallel."""
+    if not _WEBSOCKETS_OK:
+        log_err("websockets library is not available; cannot stream live data")
+        engine.ws_status = "DISABLED"
+        return
+    chunks = _chunk_symbols(engine.symbols, per_chunk=8)
+    engine.ws_status = "CONNECTING"
+    log_info(f"WS starting {len(chunks)} parallel connections "
+             f"(~{len(chunks[0]) if chunks else 0} syms each)")
+    tasks = [
+        asyncio.create_task(_binance_ws_connection(engine, ch, i, stop_evt))
+        for i, ch in enumerate(chunks)
+    ]
+    try:
+        await stop_evt.wait()
+    finally:
+        for t in tasks:
+            t.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await asyncio.gather(*tasks, return_exceptions=True)
+        engine.ws_status = "STOPPED"
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -2673,9 +2836,13 @@ class DashboardUI:
             "STOPPED": "grey50",
         }.get(status, "white")
         t = Text()
-        t.append(f"WS: {status}", style=f"bold {color}")
-        t.append(f"   msg age: {age:5.1f}s", style="white")
-        t.append(f"   reconnects: {e.ws_reconnects}", style="yellow")
+        t.append(f"WS:{status}", style=f"bold {color}")
+        t.append(f"  conn {e.ws_connections_open}", style="white")
+        t.append(f"  age:{age:4.1f}s", style="white")
+        t.append(f"  recs:{e.ws_reconnects}", style="yellow")
+        t.append(f"  ticks/s:{e.ticks_per_second():4.0f}", style="bright_cyan")
+        t.append(f"  boot:{e.bootstrap_done}/{e.bootstrap_total}",
+                 style="bright_green" if e.bootstrap_done >= e.bootstrap_total else "yellow")
         return t
 
     def _score_bar(self, score: float, width: int = 14) -> Text:
@@ -2745,7 +2912,11 @@ class DashboardUI:
             "move":  lambda s: abs(s.predicted_move_pct),
             "confidence": lambda s: s.prediction_confidence,
         }.get(self.sort_mode, lambda s: s.final_score)
-        rows = sorted(self.engine.states.values(), key=sort_key, reverse=True)
+        # Sort: symbols that already have price first (real data), then the rest
+        rows = sorted(
+            self.engine.states.values(),
+            key=lambda s: (s.last_price <= 0, -sort_key(s)),
+        )
         rows = rows[:TOP_N_VISIBLE]
         tbl = Table(
             title=f"TOP {TOP_N_VISIBLE} SETUPS  (sort: {self.sort_mode})",
@@ -2753,17 +2924,19 @@ class DashboardUI:
             title_style="bold bright_cyan", header_style="bold white on grey11",
             show_lines=False, expand=True,
         )
-        tbl.add_column("Symbol", style="bold bright_white", width=11)
+        tbl.add_column("Symbol", style="bold bright_white", width=10)
         tbl.add_column("Price", justify="right", width=14)
         tbl.add_column("Δ%", justify="right", width=8)
-        tbl.add_column("Score", justify="left", width=22)
-        tbl.add_column("Dir", justify="center", width=7)
-        tbl.add_column("Conf%", justify="right", width=7)
-        tbl.add_column("Move", justify="right", width=9)
-        tbl.add_column("Target", justify="right", width=14)
+        tbl.add_column("Score", justify="left", width=20)
+        tbl.add_column("Dir", justify="center", width=6)
+        tbl.add_column("Conf%", justify="right", width=6)
+        tbl.add_column("Move", justify="right", width=8)
+        tbl.add_column("Target", justify="right", width=13)
         tbl.add_column("1:1", justify="center", width=4)
-        tbl.add_column("Noise", justify="right", width=6)
+        tbl.add_column("Ticks", justify="right", width=6)
         for st in rows:
+            # Use last_price; if zero, fall back to book mid so the UI is never empty
+            px = st.last_price if st.last_price > 0 else st.book.mid()
             ch = self._change_pct(st)
             ch_style = "bright_green" if ch >= 0 else "bright_red"
             move_style = (
@@ -2772,15 +2945,15 @@ class DashboardUI:
             )
             tbl.add_row(
                 st.symbol,
-                self._price_cell(st.symbol, st.last_price, st.flash),
+                self._price_cell(st.symbol, px, st.flash),
                 Text(f"{ch:+.2f}%", style=ch_style),
                 self._score_bar(st.final_score),
                 self._direction_cell(st.direction),
-                Text(f"{st.prediction_confidence:5.1f}", style="white"),
+                Text(f"{st.prediction_confidence:4.0f}", style="white"),
                 Text(pct(st.predicted_move_pct), style=move_style),
                 Text(fmt_price(st.target_price), style="cyan"),
-                Text("YES", style="bold bright_green") if st.setup_valid else Text("no", style="grey50"),
-                Text(f"{st.noise_level:4.0f}", style="yellow"),
+                Text("YES", style="bold bright_green") if st.setup_valid else Text("—", style="grey50"),
+                Text(f"{st.tick_count}", style="bright_cyan"),
             )
         return tbl
 
@@ -2789,24 +2962,41 @@ class DashboardUI:
         if self.focus_symbol and self.focus_symbol in self.engine.states:
             st = self.engine.states[self.focus_symbol]
         else:
-            rows = sorted(self.engine.states.values(), key=lambda s: s.final_score, reverse=True)
+            rows = sorted(
+                self.engine.states.values(),
+                key=lambda s: (s.last_price <= 0, -s.final_score),
+            )
             st = rows[0] if rows else None
         if st is None:
             return Panel(Text("No data yet"), title="FOCUS", border_style="grey62")
+        px = st.last_price if st.last_price > 0 else st.book.mid()
+        age_ms = int((time.time() - st.last_tick_ts) * 1000) if st.last_tick_ts > 0 else -1
         body = Table.grid(expand=True, padding=(0, 2))
         body.add_column(justify="left", style="bold bright_white", width=18)
         body.add_column(justify="left", style="white")
         body.add_row("Symbol:", Text(st.symbol, style="bold bright_cyan"))
-        body.add_row("Price:", self._price_cell(st.symbol, st.last_price, st.flash))
+        body.add_row("Price:", self._price_cell(st.symbol, px, st.flash))
+        body.add_row("Best Bid/Ask:",
+                     Text(f"{fmt_price(st.book.best_bid())} / {fmt_price(st.book.best_ask())}",
+                          style="grey74"))
+        body.add_row("Tick Age:",
+                     Text(f"{age_ms} ms  (src: {st.last_tick_src or '-'})",
+                          style="bright_green" if 0 <= age_ms < 1000 else "yellow"))
+        body.add_row("Tick Count:", Text(f"{st.tick_count}", style="bright_cyan"))
         body.add_row("Direction:", self._direction_cell(st.direction))
         body.add_row("Confidence:", Text(f"{st.prediction_confidence:5.1f}%", style="bright_white"))
-        body.add_row("Predicted Move:", Text(pct(st.predicted_move_pct),
-                    style="bright_green" if st.predicted_move_pct > 0 else "bright_red"))
+        body.add_row("Predicted Move:",
+                     Text(pct(st.predicted_move_pct),
+                          style="bright_green" if st.predicted_move_pct > 0 else "bright_red"))
         body.add_row("Target Price:", Text(fmt_price(st.target_price), style="bright_cyan"))
         body.add_row("Invalidation:", Text(fmt_price(st.invalidation_price), style="bright_magenta"))
-        body.add_row("Time Horizon:", Text(st.last_prediction.time_horizon if st.last_prediction else "-", style="yellow"))
+        body.add_row("Time Horizon:",
+                     Text(st.last_prediction.time_horizon if st.last_prediction else "-",
+                          style="yellow"))
         body.add_row("Final Score:", self._score_bar(st.final_score, width=20))
-        body.add_row("1.5%/1.5% Setup:", Text("VALID", style="bold bright_green") if st.setup_valid else Text("not valid", style="grey58"))
+        body.add_row("1.5%/1.5% Setup:",
+                     Text("VALID", style="bold bright_green") if st.setup_valid else
+                     Text("not valid", style="grey58"))
         if st.setup_details:
             reason = st.setup_details.get("reason", "-")
             body.add_row("Setup Reason:", Text(str(reason), style="grey74"))
@@ -3075,24 +3265,32 @@ def _install_hotkey_thread(ui: DashboardUI, stop_evt: asyncio.Event) -> None:
 
 
 async def prediction_loop(engine: ScalpEngine, stop_evt: asyncio.Event) -> None:
-    """Periodically run a full prediction pass for every symbol."""
+    """Periodically run a full prediction pass for every symbol.
+
+    The pass runs inside a thread executor so sklearn computations don't block
+    the event loop and the WebSocket can keep ingesting ticks at full speed.
+    """
+    loop = asyncio.get_event_loop()
     while not stop_evt.is_set():
         t0 = time.time()
         try:
-            engine.run_prediction_pass()
-            engine.evaluate_past_predictions()
+            await loop.run_in_executor(None, engine.run_prediction_pass)
+            await loop.run_in_executor(None, engine.evaluate_past_predictions)
         except Exception as exc:
             engine.last_errors.append(f"prediction_loop: {exc}")
             log_warn("prediction_loop error:", exc)
-        # update a rough latency metric: how old is the newest WS message?
-        engine.ws_latency_ms = max(0.0, (time.time() - engine.ws_last_msg_ts) * 1000.0) if engine.ws_last_msg_ts > 0 else 0.0
+        engine.ws_latency_ms = (
+            max(0.0, (time.time() - engine.ws_last_msg_ts) * 1000.0)
+            if engine.ws_last_msg_ts > 0 else 0.0
+        )
         elapsed = time.time() - t0
-        # adapt cadence: at least 1 pass/sec, at most 2
-        await asyncio.sleep(max(0.2, 1.0 - elapsed))
+        # Target: one full pass per ~1.5 seconds. UI is independent at 2Hz.
+        await asyncio.sleep(max(0.3, 1.5 - elapsed))
 
 
 async def ui_loop(engine: ScalpEngine, ui: DashboardUI, stop_evt: asyncio.Event) -> None:
-    with Live(ui.render(), console=ui.console, refresh_per_second=4, screen=True) as live:
+    # 8 Hz so price flashes are silky and ticks/sec counter looks alive
+    with Live(ui.render(), console=ui.console, refresh_per_second=8, screen=True) as live:
         while not stop_evt.is_set():
             try:
                 live.update(ui.render())
@@ -3133,7 +3331,7 @@ async def _async_main(args: argparse.Namespace) -> int:
     loop = asyncio.get_event_loop()
 
     def _handle_sig(*_: Any) -> None:
-        stop_evt.set()
+        loop.call_soon_threadsafe(stop_evt.set)
 
     for sig in (signal.SIGINT, signal.SIGTERM):
         try:
@@ -3151,15 +3349,18 @@ async def _async_main(args: argparse.Namespace) -> int:
             log_info("MOCK mode: bootstrapping synthetic history …")
             feeder = MockFeeder(engine)
             feeder.bootstrap_history()
+            engine.bootstrap_done = engine.bootstrap_total
             tasks.append(asyncio.create_task(feeder.run(stop_evt)))
         else:
             if not _AIOHTTP_OK or not _WEBSOCKETS_OK:
                 log_err("Live mode requires aiohttp and websockets.")
                 log_err("pip install aiohttp websockets")
                 return 2
-            log_info("LIVE mode: bootstrapping Binance Futures history …")
-            await binance_bootstrap_all(engine)
+            # CRITICAL: start the WebSocket BEFORE waiting for REST bootstrap so
+            # the UI starts showing live prices within seconds, not minutes.
+            log_info("LIVE mode: launching WebSocket + REST bootstrap in parallel …")
             tasks.append(asyncio.create_task(binance_ws_loop(engine, stop_evt)))
+            tasks.append(asyncio.create_task(binance_bootstrap_all(engine)))
 
         tasks.append(asyncio.create_task(prediction_loop(engine, stop_evt)))
         if not args.no_ui:
